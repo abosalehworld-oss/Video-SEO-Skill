@@ -26,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from common import (API_KEY_HELP, SKILL_DIR, chapters_problems, client_sub, die, fmt_seconds, find_api_key,
-                    iso_duration_seconds, parse_chapters, save_json, today, utf8_console)
+                    iso_duration_seconds, log_client, parse_chapters, save_json, today, utf8_console)
 
 API = "https://www.googleapis.com/youtube/v3/"
 SHORT_MAX = 180  # Shorts up to 3 min since 2024-10 — the API has no "is short" flag, so this is ⚠️ approximate
@@ -342,6 +342,7 @@ def main():
     (out / "report.md").write_text(md, encoding="utf-8")
     print(f"✅ {len(rows)} فيديو · {len(comments)} تعليق · {api.units} وحدة · المفتاح من: {src}")
     print(f"📁 {out}")
+    log_client(a.client, f"channel_audit: {len(rows)} فيديو، {len(comments)} تعليق، {api.units} وحدة ← `{out.name}/report.md`")
 
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import CLIENT_DIRS, chapters_problems, client_dir, norm, parse_chapters, today, utf8_console
+from common import CLIENT_DIRS, chapters_problems, client_dir, log_client, norm, parse_chapters, today, utf8_console
 
 SECTIONS = {"main": ("الكلمة الأساسية", "الكلمة الرئيسية", "main keyword"), "title": ("العنوان", "title"),
             "description": ("الوصف", "description"), "points": ("النقط الأساسية", "النقاط الأساسية", "key points"),
@@ -277,7 +277,9 @@ def main():
         print(json.dumps([{"status": s, "check": c, "detail": d} for s, c, d in res], ensure_ascii=False, indent=2))
     else:
         print(md)
-    sys.exit(1 if any(s == "FAIL" for s, _, _ in res) else 0)
+    fails = sum(s == "FAIL" for s, _, _ in res)
+    log_client(a.client, f"video_package_gate: {path.name} ← " + (f"❌ FAIL ({fails})" if fails else "✅ PASS"))
+    sys.exit(1 if fails else 0)
 
 
 if __name__ == "__main__":

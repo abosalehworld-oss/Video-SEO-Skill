@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import client_dir, client_sub, die, fmt_seconds, save_json, today, utf8_console
+from common import client_dir, client_sub, die, fmt_seconds, log_client, save_json, today, utf8_console
 
 SCOPES = ["https://www.googleapis.com/auth/yt-analytics.readonly",
           "https://www.googleapis.com/auth/youtube.readonly"]
@@ -253,6 +253,7 @@ def main():
     if a.auth:
         creds(a.client, interactive=True)
         print(f"✅ اتربط — الرمز في {secrets_dir(a.client) / 'yt_token.json'}")
+        log_client(a.client, "analytics_pull: صلاحية الأرقام اتربطت (--auth)")
         return
     ya, yd = services(a.client)
     out = client_sub(a.client, "analytics")
@@ -273,6 +274,7 @@ def main():
                             "analytics_pull — بحث يوتيوب", today()])
     (out / f"analytics-{today()}.md").write_text(render(d), encoding="utf-8")
     print(f"✅ {out / ('analytics-' + today() + '.md')}")
+    log_client(a.client, f"analytics_pull: آخر {a.days} يوم ← `analytics-{today()}.md` ({len(rows)} كلمة بحث)")
 
 
 if __name__ == "__main__":

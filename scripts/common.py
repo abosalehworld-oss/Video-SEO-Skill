@@ -177,3 +177,20 @@ def chapters_problems(chapters: list[tuple[int, str]]) -> list[str]:
         elif b - a < 10:
             p.append(f"فصل أقل من 10 ثواني قبل «{t[:30]}»")
     return p
+
+
+def log_client(client: str | None, text: str):
+    """Adds a dated line at the top of the 🔴 section of clients/<name>/00-ذاكرة.md (scripts record where we stopped)."""
+    if not client:
+        return
+    p = CLIENTS_DIR / safe_name(client) / MEMORY_NAME
+    if not p.is_file():
+        return
+    t = p.read_text(encoding="utf-8")
+    i = t.find("## 🔴")
+    if i < 0:
+        t += f"\n\n## 🔴 الشغل المفتوح (أحدث واحد فوق)\n"
+        i = t.find("## 🔴")
+    j = t.find("\n", i) + 1
+    stamp = dt.datetime.now().strftime("%Y-%m-%d %H:%M")
+    p.write_text(t[:j] + f"- {stamp} 🤖 {text}\n" + t[j:], encoding="utf-8")
