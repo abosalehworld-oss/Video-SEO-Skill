@@ -28,3 +28,4 @@ client_secret*.json
 clients/*
 !clients/README.md
 __pycache__/
+tests/_tmp/
