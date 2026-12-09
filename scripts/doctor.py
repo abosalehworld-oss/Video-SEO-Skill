@@ -179,6 +179,13 @@ def check_client(name: str):
     if audits:
         age = (dt.date.today() - dt.date.fromtimestamp(audits[-1].stat().st_mtime)).days
         line(OK if age <= 45 else WARN, f"آخر تشخيص: {audits[-1].parent.name} (من {age} يوم)" + (" — قديم، عيده" if age > 45 else ""))
+        ver = audits[-1].parent / "verification.md"
+        if not ver.exists():
+            line(WARN, "التشخيص ده لسه متراجعش من مصدر مستقل — verify_audit.py قبل أي رقم للعميل")
+        elif "❌ فيه" in ver.read_text(encoding="utf-8"):
+            line(BAD, "المراجعة المزدوجة لقت اختلاف — ممنوع الإرسال (verification.md)")
+        else:
+            line(OK, "المراجعة المزدوجة: مطابق (verification.md) — واقرا نصوص العينة بعينك")
     else:
         line(WARN, "لسه مفيش تشخيص — channel_audit.py")
 

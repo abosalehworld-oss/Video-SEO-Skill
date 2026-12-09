@@ -18,7 +18,7 @@ TEMPLATES_DIR = SKILL_DIR / "templates"
 CLIENTS_DIR = SKILL_DIR / "clients"
 SKILL_SECRETS = SKILL_DIR / "secrets"
 MEMORY_NAME = "00-ذاكرة.md"
-SKILL_VERSION = "2.2.0"
+SKILL_VERSION = "2.3.0"
 
 # client folder layout (same idea as the content-plan skill: one folder per client, memory file first)
 CLIENT_DIRS = {
