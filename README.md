@@ -36,18 +36,25 @@
 
 ```
 مهاره سيو الفيديو Video SEO Skill/
-├── GEMINI.md                              # قواعد التحميل التلقائي
-├── README.md                              # هذا الملف
-├── مهاره_سيو_الفيديو_SKILL_VIDEO_SEO.md  # ملف المهارة الرئيسي (~92 KB)
-└── .gitignore                             # ملف تجاهل Git
+├── مهاره_سيو_الفيديو_SKILL_VIDEO_SEO.md   # ملف المهارة (كل مرحلة بتشاور على سكريبتها — قسم 🧰)
+├── 00-ذاكرة-المهارة-اقرأني-أولاً.md       # ذاكرة تطوير المهارة نفسها (قسم 🔴)
+├── scripts/                               # doctor, new_client, channel_audit, analytics_pull, video_package_gate
+├── templates/client/                      # ذاكرة العميل + قالب ملف الفيديو + بنك كلمات فاضي
+├── tests/                                 # python tests/test_video_package_gate.py
+├── clients/                               # عميل لكل فولدر (محلي — مش بيترفع)
+└── secrets/                               # youtube_api_key.txt (محلي — مش بيترفع)
 ```
 
-## 🚀 كيف تستخدمها؟
+## 🧰 تشغيل سريع
 
-1. افتح محادثة مع Gemini أو أي AI يدعم Skill Files
-2. أعطيه ملف المهارة `مهاره_سيو_الفيديو_SKILL_VIDEO_SEO.md`
-3. اطلب منه تحسين فيديو معين
-4. المهارة ستوجهه خطوة بخطوة
+```powershell
+python scripts/doctor.py --online
+python scripts/new_client.py --name "اسم العميل" --channel "https://www.youtube.com/@..." --ymyl نعم
+python scripts/channel_audit.py --channel "https://www.youtube.com/@..." --client "اسم العميل" --comments 10
+python scripts/video_package_gate.py --client "اسم العميل" --package V001.md
+```
+
+المفتاح: اعمل API key من Google Cloud (YouTube Data API v3) واحفظه في `secrets/youtube_api_key.txt`. التفاصيل بيطبعها `doctor.py` لو ناقص.
 
 ## ⚡ مثال طلب
 

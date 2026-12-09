@@ -8,7 +8,7 @@ description: >-
   and AI engine visibility (ChatGPT, Gemini, Perplexity, Google AI Overviews). Works with
   any content language (Arabic, English, etc.) and any target market worldwide, without
   hallucinating keywords. Includes mandatory live web search for current-year algorithm
-  updates and platform policies. Version 2.0.0.
+  updates and platform policies. Ships working scripts (channel audit, analytics pull, package gate, doctor, per-client memory). Version 2.1.0.
 ---
 
 ---
@@ -101,6 +101,24 @@ description: >-
 
 ---
 
+## 🧰 السكريبتات — المهارة دي أداة شغالة، مش تعليمات بس
+
+> **قاعدة:** أي رقم عن قناة بييجي من سكريبت (📡) أو من صاحب الشغل (✅)، مش من الذاكرة. وكل مرحلة تحت مكتوب جنبها السكريبت بتاعها. الأوامر بتتشغل من فولدر المهارة.
+
+| المرحلة | السكريبت | بيعمل إيه |
+|---|---|---|
+| أول كل جلسة | `python scripts/doctor.py --client "<العميل>" --online` | يفحص المفتاح والمكتبات، ويقرا ذاكرة العميل (🔴 والتذكيرات ⏳)، وآخر تشخيص، وحالة ملفات الفيديو |
+| عميل جديد (المرحلة 0) | `python scripts/new_client.py --name "<العميل>" --channel <الرابط> --ymyl نعم/لا` | يعمل `clients/<العميل>/` والذاكرة `00-ذاكرة.md` وبنك كلمات فاضي وقالب ملف فيديو |
+| تشخيص القناة (المرحلة 0 + المرحلة 4) والمنافسين (المرحلة 1 Step 3) | `python scripts/channel_audit.py --channel <الرابط> --client "<العميل>" --comments 10` | يسحب البيانات العامة بمفتاح YouTube Data API v3 (من غير صلاحية): الفيديوهات، والعناوين، والوصف، والتاجز، والمدة، والمشاهدات، والتفاعل، ومعدل النشر، وأسئلة الجمهور ← `videos.csv` و `report.md` |
+| الأرقام الحقيقية (المرحلة 5 + كلمات المرحلة 1) | `python scripts/analytics_pull.py --client "<العميل>" --auth` مرة، وبعدها `--days 28` أو `--video <ID>` | بصلاحية صاحب القناة (OAuth): نسبة الضغط، ومدة المشاهدة ونسبتها، ومصادر الزيارات، و**كلمات البحث الحقيقية** |
+| قبل تسليم أي ملف فيديو (Checkpoint C) | `python scripts/video_package_gate.py --client "<العميل>" --package V001.md` | **PASS أو FAIL**: مصدر لكل كلمة، والكلمة الأساسية في أول 40 حرف، والفصول، والعنوان قصاد النقط، والتنويه لو YMYL |
+
+- **المفتاح:** `secrets/youtube_api_key.txt` أو متغير البيئة `YOUTUBE_API_KEY`. مش بيتكتب في الكود، ومش بيترفع على git. لو مش موجود، `doctor.py` بيقول يتعمل إزاي. **الإيجنت ميدخلش بيانات دخول بنفسه.**
+- **ذاكرة كل عميل:** `clients/<العميل>/00-ذاكرة.md`. اقراها أول الجلسة، وحدّث قسم 🔴 بعد كل خطوة كبيرة. بيانات العملاء متجاهلة في git (محلية بس).
+- **لو سكريبت فشل:** قول الخطأ زي ما هو، ومتكملش بأرقام من الذاكرة. ولو الأرقام لازم تتاخد يدوي (من Studio)، علّمها ✅ User data بتاريخها.
+
+---
+
 ## PHASE 0: Project Context (Set Once Per Client)
 
 0. **Define the Target Market, Language & Platforms:** Before ANY work begins, you MUST ask or confirm:
@@ -123,6 +141,8 @@ description: >-
 
    - **Website Integration:** Does the client have a website where videos will be embedded? If yes → trigger Video-Website Integration rules (Phase 2.5).
    - **YMYL Check:** Is this niche YMYL (Your Money or Your Life)? If yes → auto-activate YMYL E-E-A-T Layer (Step 9.5).
+
+   > 🧰 **سكريبتات المرحلة 0:** `new_client.py` (فولدر العميل وذاكرته) ← سجّل الإجابات في القسم 1 من `00-ذاكرة.md` ← `channel_audit.py --channel <رابط القناة> --client <العميل> --comments 10` = التشخيص الأولي (تقرير التشخيص المدفوع بيتبني على `report.md` ده، والأرقام فيه 📡 بتاريخ السحب).
 
 ---
 
@@ -175,6 +195,8 @@ description: >-
 > سلّم تقرير التحقق من الطلب. **لا تكمل لـ Step 3 قبل ما المستخدم يرجع لك بروابط الفيديوهات المنافسة من YouTube.** إذا لم يرسل، قل: "تمام، بناءً على نتائج البحث، الموضوع [ممتاز/محتاج مراجعة]. الآن ابحث عن '[الكلمة المفتاحية الرئيسية]' على YouTube وارسل لي روابط أول 10-15 فيديو في النتائج مع عدد المشاهدات وتاريخ النشر لكل فيديو."
 
 ### Step 3: Competitor Video URLs (المستخدم يجيب روابط المنافسين — AI يفلتر)
+
+> 🧰 **سكريبت Step 3:** لكل قناة منافسة: `channel_audit.py --channel <رابط القناة المنافسة> --out "clients/<العميل>/01-تشخيص/منافسين/<الاسم>" --max 200` بيجيب العناوين، والوصف، والتاجز، والمدة، والمشاهدات، والنشر من غير vidIQ. التاجز هنا **للقراية بس**: مش مصدر كلمات لوحدها، وأي كلمة منها لازم تتأكد بأداة بحث (Step 5).
 
 3. **تنقية روابط المنافسين:** المستخدم يبحث بالكلمة المفتاحية على YouTube (و TikTok/Instagram لو مستهدفين) ويجيب أول 10-15 رابط فيديو من النتائج. أنت MUST:
    - **تفلتر** وتحذف الفيديوهات غير المفيدة:
@@ -248,6 +270,9 @@ description: >-
 > **⛔ STOP — انتظر المستخدم (اختياري):**
 > سلّم جدول التصنيف. اسأل المستخدم: "هل تريد مني أن أرسم خريطة Content Cluster الآن (الـ Pillar Video + Supporting Videos + Shorts/Reels)؟ أم تريد المرور مباشرة لتحسين ميتاداتا الفيديو الأول؟"
 
+
+> 🧰 **بنك الكلمات (إلزامي):** كل كلمة بتتصنف هنا تتكتب في `clients/<العميل>/03-الكلمات/keywords.csv` (الأعمدة: `keyword,type,source,date,notes`) بمصدرها الحقيقي (اسم الأداة + السوق، أو «analytics_pull — بحث يوتيوب»). `video_package_gate.py` بيرفض أي كلمة مش في البنك ده. كلمات البحث الحقيقية من `analytics_pull.py` (ملف `02-أرقام/search_terms-<تاريخ>.csv`) بتتقري تلقائي وهي أقوى مصدر.
+
 ### Step 6: Content Cluster Planning (خريطة المحتوى المترابط)
 
 6. **خريطة Content Cluster للفيديو (Topical Authority):** القنوات اللي بتغطي موضوع بشكل شامل بتتصدر على القنوات اللي عندها فيديو واحد بس. خطط **Video Content Cluster:**
@@ -289,7 +314,7 @@ The user will provide: the video topic/script (or a finished video) + the classi
 
 | Platform | Title | Description | Tags | Hashtags | Thumbnail | Chapters |
 |---|---|---|---|---|---|---|
-| **YouTube Long-form** | 40-70 chars, keyword-first | 200+ words, keyword in first 150 chars, timestamps | 10-15 relevant tags | 3-5 at end of description | Custom 1280×720 | ✅ Required for 8+ min videos |
+| **YouTube Long-form** | 40-70 chars, keyword-first | 200+ words, keyword in first 150 chars, timestamps | اختياري — وزن ضعيف (📡 YouTube Help) | 3-5 at end of description | Custom 1280×720 | ✅ Required for 8+ min videos |
 | **YouTube Shorts** | 40-60 chars, hook-driven | 2-3 sentences + hashtags | Same as channel tags | 3-5 relevant | Auto (first frame) or custom | ❌ Not applicable |
 | **TikTok** | N/A (caption serves as title) | N/A | N/A | 3-5 niche-specific | N/A | ❌ Not applicable |
 | **Instagram Reels** | N/A (caption serves as title) | N/A | N/A | 3-5 at end of caption | Cover image selection | ❌ Not applicable |
@@ -329,7 +354,7 @@ The user will provide: the video topic/script (or a finished video) + the classi
      ```
      - MUST start at 0:00.
      - Each chapter MUST be at least 10 seconds long.
-     - Minimum 3 chapters.
+     - Minimum 3 chapters, in ascending order. (📡 YouTube Help «Video Chapters»، answer/9884579 — والبوابة بتفحصهم آلياً)
      - Use descriptive, keyword-rich titles — NOT generic "Part 1, Part 2".
    - **Links Section:** Include links to:
      - Related videos/playlists (supports session watch time).
@@ -365,11 +390,11 @@ The user will provide: the video topic/script (or a finished video) + the classi
    #هاشتاق1 #هاشتاق2 #هاشتاق3
    ```
 
-7. **Tags Optimization (YouTube):**
-   - Tags have **minimal direct impact** but still help YouTube understand content context. ⚙️ FALLBACK — verify via Rule 0
-   - Use **10-15 relevant, specific tags** — start with the Whale keyword, then add LSI keywords and variations.
-   - Do NOT stuff with irrelevant trending tags.
-   - Include both Arabic AND English variations of keywords if the audience is bilingual.
+7. **Tags (YouTube) — وزنها ضعيف، متضيّعش فيها وقت:**
+   - 📡 **كلام يوتيوب الرسمي** (YouTube Help — «Add tags to your YouTube videos»، support.google.com/youtube/answer/146402، اتقرا 2026-12-09): التاجز مفيدة لو اسم الموضوع بيتكتب غلط كتير، وغير كده «tags play a minimal role in your video's discovery». العنوان والصورة والوصف أهم بكتير.
+   - **يعني:** التاجز **اختيارية** وآخر حاجة في الأولويات. متتباعش للعميل على إنها «تحسين سيو»، ومتتقالش سبب لضعف فيديو.
+   - لو اتكتبت: قليلة (3–8)، والكلمة الأساسية، والإملائيات الشائعة للاسم (مثلاً عامي/فصحى أو عربي/إنجليزي)، ومن بنك الكلمات بس (البوابة بتفحص).
+   - يوتيوب بيعتبر التاجز الكتير في **الوصف** سبام (نفس الصفحة). وأكتر من 15 هاشتاج في الوصف = يوتيوب بيتجاهلهم كلهم.
 
 8. **Thumbnail Strategy (YouTube Long-form):**
    - Dimensions: **1280 × 720 px** (16:9 aspect ratio). ⚙️ FALLBACK
@@ -497,7 +522,7 @@ The user will provide: the video topic/script (or a finished video) + the classi
 > - ✅ Title contains Whale keyword in first 40 characters and is 40-70 chars total?
 > - ✅ Description has Whale keyword in first 150 characters?
 > - ✅ Timestamps/Chapters included with keyword-rich titles (for 8+ min videos)?
-> - ✅ 10-15 relevant tags provided?
+> - ✅ Tags: اختيارية (وزن ضعيف حسب YouTube Help) — لو موجودة: قليلة ومن بنك الكلمات؟
 > - ✅ Thumbnail design brief covers: dimensions, text, emotion, brand consistency?
 > - ✅ 3-second hook scripted?
 > - ✅ End screen strategy planned?
@@ -755,6 +780,7 @@ The user will provide: the video topic/script (or a finished video) + the classi
     - **CRITICAL:** املأ البيانات بنفسك بناءً على ما تم الاتفاق عليه في الفيديو الحالي. لا تتركها فارغة.
 
 > **⛔ CHECKPOINT C — REPORTING GATE: Before delivering ANY video metadata package, STOP and verify:**
+> - 🧰 **إلزامي:** الملف متكتب بقالب `templates/client/video-package.md` في `clients/<العميل>/04-ملفات-الفيديوهات/`، و `python scripts/video_package_gate.py --client "<العميل>" --package <الملف>` طلّع **PASS**. أي FAIL = ممنوع التسليم، حتى لو كل البنود تحت متعلّمة.
 > - ✅ Keyword Usage Report table included?
 > - ✅ EVERY keyword traced back to user's research data?
 > - ✅ ZERO hallucinated keywords?
@@ -953,6 +979,8 @@ The user will provide: the video topic/script (or a finished video) + the classi
 
 ## PHASE 4: YouTube Channel-Level Optimization (ENHANCED)
 
+> 🧰 **ابدأ من `report.md` بتاع `channel_audit.py`:** طول «حول» About، وكلمات القناة، ومعدل النشر والانقطاعات، والعناوين المتكررة القالب، ونسبة الفيديوهات اللي فيها فصول وروابط وترجمة. كل توصية في المرحلة دي تتربط برقم من التقرير.
+
 > **When to use this phase:** When setting up a new YouTube channel or auditing an existing one. This is a ONE-TIME setup that should be reviewed quarterly.
 
 ### Step 19: Channel Branding
@@ -1042,6 +1070,8 @@ The user will provide: the video topic/script (or a finished video) + the classi
 
 > **متى يُفعَّل هذا الـ Phase؟** بعد 48-72 ساعة من نشر الفيديو. هذه المرحلة تمنع تكرار نفس الأخطاء في الفيديو التالي.
 
+> 🧰 **سكريبت المرحلة 5:** لو صاحب القناة وافق: `analytics_pull.py --client "<العميل>" --days 28` (القناة كلها) أو `--video <ID>` (فيديو واحد بعد 48–72 ساعة). بيجيب نسبة الضغط، ومدة المشاهدة ونسبتها، ومصادر الزيارات، وكلمات البحث، ويحكم عليهم بالعتبات اللي تحت. ولو الـ API مرجّعش نسبة الضغط، التقرير بيقول كده، وساعتها تتاخد من Studio ← Analytics ← Reach. **من غير صلاحية:** المستخدم يجيب الأرقام يدوي زي ما مكتوب تحت.
+
 23. **Video Performance Diagnosis (تشخيص أداء الفيديو):** المستخدم يفتح YouTube Studio → Analytics ويجيب بيانات هذه المقاييس:
 
     **المقاييس الأساسية + عتبات الأداء:** ⚙️ FALLBACK — verify benchmarks via Rule 0
@@ -1091,7 +1121,7 @@ The user will provide: the video topic/script (or a finished video) + the classi
     الإجراء:
     → راجع العنوان: هل الـ Whale keyword موجود بشكل صريح؟
     → راجع الوصف: هل الكلمة الرئيسية في أول 150 حرف؟
-    → راجع Tags: هل تبدأ بالـ Whale keyword؟
+    → (التاجز مش سبب: وزنها ضعيف حسب YouTube Help — متضيعش وقت فيها)
     → راجع Chapters: هل عناوينها غنية بالكلمات المفتاحية؟
     → اقترح تعديلات فورية يمكن تطبيقها على الفيديو المنشور
     ```
@@ -1234,6 +1264,11 @@ Required Strings:
 
 ## 🔒 MANDATORY FINAL VERIFICATION — DO NOT DELIVER WITHOUT COMPLETING THIS
 
+### 🧰 الفحص الآلي (قبل القايمة اليدوية)
+- [ ] `python scripts/doctor.py --client "<العميل>"` من غير ❌؟
+- [ ] `python scripts/video_package_gate.py --client "<العميل>" --package <الملف>` = **PASS** لكل ملف هيتسلم؟
+- [ ] قسم 🔴 في `clients/<العميل>/00-ذاكرة.md` اتحدّث بالتسليم ده؟
+
 **⛔ YOU ARE NOT ALLOWED TO SEND THE DELIVERABLE TO THE USER UNTIL YOU COMPLETE THIS ENTIRE CHECKLIST.**
 **⛔ GO THROUGH EVERY SINGLE ITEM. IF YOU SKIP EVEN ONE, YOU HAVE FAILED AND THE USER WILL REJECT YOUR WORK.**
 
@@ -1253,7 +1288,7 @@ Required Strings:
 - [ ] Title: Whale keyword in first 40 chars, total 40-70 chars, human-readable?
 - [ ] Description: Whale keyword in first 150 chars, 200+ words total?
 - [ ] Timestamps/Chapters included with keyword-rich titles (for 8+ min videos)?
-- [ ] Tags: 10-15 relevant, starting with Whale keyword?
+- [ ] Tags: اختيارية وقليلة ومن بنك الكلمات (وزنها ضعيف — 📡 YouTube Help answer/146402)؟
 - [ ] Thumbnail brief provided (dimensions, text, emotion, brand consistency)?
 - [ ] 3-second hook scripted?
 - [ ] End screen and cards strategy planned?
@@ -1395,88 +1430,21 @@ Required Strings:
 
 ---
 
-## 🔧 APPENDIX: Helper Scripts (سكريبتات مساعدة)
+## 🔧 APPENDIX: السكريبتات (فولدر `scripts/`)
 
-### Script 1: استخراج الكلمات المفتاحية من تعليقات الجمهور
+> السكريبتين التجريبيين القدام اتشالوا (ديسمبر 2026): «استخراج الكلمات من التعليقات» اتطوّر لـ `channel_audit.py --comments N`، اللي بيسحب التعليقات الحقيقية ويطلّع أسئلة الجمهور كـ **أفكار** (مش كلمات بحث). و«تقويم المحتوى» اتشال لأنه كان بيولّد هاشتاجات من دماغه، وده ضد القاعدة 1.
 
-> **متى تستخدمه؟** عندما يريد المستخدم تحليل تعليقات جمهوره على TikTok/YouTube/Instagram لاستخراج المواضيع الأكثر طلباً.
+| الملف | الغرض | محتاج |
+|---|---|---|
+| `scripts/common.py` | المسارات، وقراءة المفتاح، وتوحيد الحروف العربي، وقراءة الفصول وفحصها | — |
+| `scripts/doctor.py` | فحص أول الجلسة (`--online` يجرّب المفتاح بوحدة واحدة) | — |
+| `scripts/new_client.py` | فولدر عميل جديد من `templates/client/` | — |
+| `scripts/channel_audit.py` | تشخيص أي قناة من البيانات العامة (`--max`، و `--comments`، و `--out`) | مفتاح Data API |
+| `scripts/analytics_pull.py` | أرقام YouTube Analytics بصلاحية صاحب القناة (`--auth`، و `--days`، و `--video`) | OAuth + `google-api-python-client` + `google-auth-oauthlib` |
+| `scripts/video_package_gate.py` | PASS/FAIL لملف الفيديو قبل التسليم (`--client` أو `--bank`) | بنك الكلمات |
+| `tests/` | `python tests/test_video_package_gate.py` و `python tests/test_analytics_pull.py` | — |
 
-```python
-import re
-from collections import Counter
-
-def extract_keywords_from_comments(comments, language="ar"):
-    """
-    Extract most frequent keywords from audience comments.
-    Supports Arabic and English stop words.
-    """
-    clean_text = ' '.join(comments)
-    words = re.findall(r'\b\w+\b', clean_text.lower())
-
-    stop_words_ar = set(['في', 'من', 'على', 'هل', 'كيف', 'ماذا', 'و', 'أو', 'يا',
-                         'هذا', 'هذه', 'ان', 'إن', 'لا', 'ما', 'مع', 'عن', 'إلى',
-                         'بس', 'كده', 'ده', 'دي', 'اللي', 'لو', 'عشان', 'يعني'])
-    stop_words_en = set(['the', 'is', 'at', 'which', 'on', 'a', 'an', 'and', 'or',
-                         'but', 'in', 'with', 'to', 'for', 'of', 'not', 'this', 'that',
-                         'it', 'be', 'are', 'was', 'were', 'been', 'have', 'has', 'do'])
-
-    stop_words = stop_words_ar | stop_words_en
-    keywords = [w for w in words if w not in stop_words and len(w) > 2]
-    return Counter(keywords).most_common(15)
-
-# === Usage Example ===
-# comments_sample = [
-#     "كيف أزيد عضلاتي في البيت؟",
-#     "شنو أفضل بروتين للتضخيم؟",
-#     "تمارين الصدر في النادي قوية!",
-# ]
-# print(extract_keywords_from_comments(comments_sample))
-```
-
-### Script 2: توليد تقويم محتوى (Content Calendar)
-
-> **متى تستخدمه؟** بعد الانتهاء من Phase 1 (الكلمات المفتاحية) لبناء خطة نشر منظمة.
-
-```python
-import csv
-from datetime import datetime, timedelta
-
-def create_content_calendar(keywords, start_date, platform="TikTok"):
-    """
-    Generate a content calendar CSV from classified keywords.
-    Each keyword becomes a scheduled video with hook and hashtags.
-    """
-    dates = [datetime.strptime(start_date, "%Y-%m-%d") + timedelta(days=i)
-             for i in range(len(keywords))]
-
-    rows = []
-    for i, (date, kw) in enumerate(zip(dates, keywords), 1):
-        rows.append({
-            '#': i,
-            'التاريخ': date.strftime("%Y-%m-%d"),
-            'المنصة': platform,
-            'الكلمة المفتاحية': kw,
-            'فكرة الفيديو (Hook)': "[اكتب Hook من Hook Formulas يطابق محتوى الفيديو فعلاً]",
-            'نص الشاشة (Text Overlay)': "[نص قصير يطابق الوعد في العنوان]",
-            'الهاشتاجات': f"#{kw.replace(' ', '_')} #نصائح #{platform.lower()}"
-        })
-
-    filename = f"{platform.lower()}_content_calendar.csv"
-    with open(filename, 'w', newline='', encoding='utf-8-sig') as f:
-        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
-        writer.writeheader()
-        writer.writerows(rows)
-
-    print(f"✅ Content calendar saved: {filename}")
-    print(f"📊 Total videos planned: {len(rows)}")
-    return rows
-
-# === Usage Example ===
-# keywords_list = ["تمارين مقاومة", "نظام غذائي", "أخطاء التدريب"]
-# create_content_calendar(keywords_list, "2026-10-20", platform="TikTok")
-```
-
-> **💡 ملاحظة:** هذه السكريبتات أدوات مساعدة اختيارية. يمكن للمستخدم تشغيلها محلياً أو يطلب من الـ AI تشغيلها لتحليل التعليقات أو توليد خطة النشر.
+**التكلفة على المفتاح (الحد 10,000 وحدة في اليوم):** التشخيص ≈ 2 وحدة لكل 50 فيديو + 1 لكل فيديو في `--comments`. رابط `/c/` القديم بس بيكلّف 100 (بحث).
 
 ---
 
@@ -1490,4 +1458,4 @@ def create_content_calendar(keywords, start_date, platform="TikTok"):
 
 ---
 
-> **Version:** 2.0.0 | **Last Updated:** Oct 2026 | **Dynamic Year:** Uses [CURRENT_YEAR] from system clock
+> **Version:** 2.1.0 (scripts) | **Last Updated:** Dec 2026 | **Dynamic Year:** Uses [CURRENT_YEAR] from system clock
