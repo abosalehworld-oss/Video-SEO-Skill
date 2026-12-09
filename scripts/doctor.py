@@ -23,8 +23,8 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import (API_KEY_HELP, CLIENT_DIRS, CLIENTS_DIR, MEMORY_NAME, SKILL_DIR, TEMPLATES_DIR, find_api_key, mask,
-                    utf8_console)
+from common import (API_KEY_HELP, CLIENT_DIRS, CLIENTS_DIR, MEMORY_NAME, SKILL_DIR, SKILL_VERSION, TEMPLATES_DIR, find_api_key,
+                    mask, today, utf8_console)
 
 OK, WARN, BAD = "✅", "⚠️", "❌"
 problems = []
@@ -105,6 +105,53 @@ def red_section(mem: str) -> list[str]:
     return [l for l in mem[i:j if j > 0 else len(mem)].splitlines()[1:] if l.strip()][:5]
 
 
+ROW = re.compile(r"^\|\s*~*(\d+(?:-\S+)?)~*\s*\|")
+NL = chr(10)
+VERSION_RE = re.compile(r"^إصدار المهارة: .*$", re.M)
+
+
+def sync_memory(name: str) -> list[str]:
+    """Like the content-plan skill: reminder rows added to the template in a newer skill version are appended (⏳) to
+    the client's memory by number; nothing is deleted or changed. Also stamps the skill version."""
+    mem_p = CLIENTS_DIR / name / MEMORY_NAME
+    tpl_p = TEMPLATES_DIR / "client" / MEMORY_NAME
+    if not (mem_p.is_file() and tpl_p.is_file()):
+        return []
+    mem, tpl = mem_p.read_text(encoding="utf-8"), tpl_p.read_text(encoding="utf-8")
+    done = []
+
+    def section(text):
+        i = text.find("## ⏰")
+        j = text.find(NL + "## ", i + 3) if i >= 0 else -1
+        return i, (j if j > 0 else len(text))
+
+    ti, tj = section(tpl)
+    mi, mj = section(mem)
+    if ti >= 0 and mi >= 0:
+        have = {ROW.match(l).group(1) for l in mem[mi:mj].splitlines() if ROW.match(l)}
+        new = []
+        for l in tpl[ti:tj].splitlines():
+            m = ROW.match(l)
+            if m and m.group(1) not in have:
+                new.append(l.replace("{{CLIENT}}", name).replace("{{DATE}}", today()).replace("{{SKILL_DIR}}", str(SKILL_DIR)))
+        if new:
+            block = mem[mi:mj].rstrip(NL) + NL + NL.join(new) + NL
+            mem = mem[:mi] + block + mem[mj:]
+            done.append(f"اتضاف {len(new)} تذكير جديد من القالب: " + "، ".join(ROW.match(l).group(1) for l in new))
+    stamp = f"إصدار المهارة: {SKILL_VERSION} (آخر مزامنة {today()})"
+    if VERSION_RE.search(mem):
+        old = VERSION_RE.search(mem).group(0)
+        if not old.startswith(f"إصدار المهارة: {SKILL_VERSION} "):
+            done.append(f"الذاكرة اتحدّثت من «{old}» لـ {SKILL_VERSION}")
+        mem = VERSION_RE.sub(stamp, mem, count=1)
+    else:
+        k = mem.find(NL, mem.find("آخر تحديث")) + 1 if "آخر تحديث" in mem else mem.find(NL) + 1
+        mem = mem[:k] + stamp + NL + mem[k:]
+        done.append(f"اتكتب إصدار المهارة {SKILL_VERSION}")
+    mem_p.write_text(mem, encoding="utf-8")
+    return done
+
+
 def check_client(name: str):
     d = CLIENTS_DIR / name
     print(f"## العميل: {name}")
@@ -115,6 +162,8 @@ def check_client(name: str):
     if not mem_p.exists():
         line(BAD, f"{MEMORY_NAME} ناقص — شغّل new_client.py تاني (مش هيكتب فوق حاجة)")
         return
+    for msg in sync_memory(name):
+        line(OK, "مزامنة مع المهارة: " + msg)
     mem = mem_p.read_text(encoding="utf-8")
     red = red_section(mem)
     if red:
@@ -175,10 +224,13 @@ def main():
     ap.add_argument("--online", action="store_true")
     a = ap.parse_args()
     check_skill(a.online, a.client)
+    names = [p.name for p in CLIENTS_DIR.iterdir() if p.is_dir()] if CLIENTS_DIR.exists() else []
     if a.client:
         check_client(a.client)
     else:
-        names = [p.name for p in CLIENTS_DIR.iterdir() if p.is_dir()] if CLIENTS_DIR.exists() else []
+        for n in names:  # every client memory gets the template's new reminders + version (no deletes)
+            for msg in sync_memory(n):
+                print(f"✅ {n}: {msg}")
         print("## العملاء: " + ("، ".join(names) if names else "مفيش لسه — new_client.py"))
     print(f"\n{'❌ فيه ' + str(len(problems)) + ' مشكلة لازم تتحل' if problems else '✅ جاهز'}")
     sys.exit(1 if problems else 0)
