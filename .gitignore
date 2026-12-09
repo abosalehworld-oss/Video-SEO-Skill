@@ -17,3 +17,14 @@ desktop.ini
 # Output
 output/
 exports/
+
+# Secrets (API key, OAuth client, tokens) — never committed
+secrets/
+**/secrets/
+*.token.json
+client_secret*.json
+
+# Client data stays local (memory, audits, numbers)
+clients/*
+!clients/README.md
+__pycache__/
